@@ -1,6 +1,6 @@
+```yaml
 name: CD
 
-# Runs after CI succeeds on main
 on:
   workflow_run:
     workflows: ["CI"]
@@ -17,11 +17,14 @@ jobs:
   publish:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
+
     permissions:
       contents: read
       packages: write
+
     outputs:
       image: ${{ steps.meta.outputs.image }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,11 +54,12 @@ jobs:
 
   deploy:
     needs: publish
-    # Runs ON your Kali VM (self-hosted runner), so no inbound access to the VM is needed
-    runs-on: [self-hosted, linux, kali]
+    runs-on: [self-hosted, Linux, X64]
+
     permissions:
       contents: read
       packages: read
+
     steps:
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ${{ env.REGISTRY }} -u "${{ github.actor }}" --password-stdin
@@ -83,3 +87,4 @@ jobs:
 
       - name: Clean up old images
         run: docker image prune -f
+
