@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -9,6 +10,7 @@ on:
 jobs:
   build-and-test:
     runs-on: self-hosted
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,19 +31,31 @@ jobs:
           load: true
           tags: practice-site:ci
 
-      - name: Run container
-        run: docker run -d --name practice-ci -p 8082:8082 practice-site:ci
+      - name: Remove old test container
+        run: docker rm -f practice-ci || true
 
-      - name: Smoke test (port 8082)
+      - name: Run test container
+        run: docker run -d --name practice-ci -p 8083:8082 practice-site:ci
+
+      - name: Smoke test
         run: |
           for i in $(seq 1 15); do
-            if curl -fsS http://localhost:8082/healthz; then break; fi
+            if curl -fsS http://localhost:8083/healthz; then
+              break
+            fi
             sleep 1
           done
-          curl -fsS http://localhost:8082/ | grep -q "Bahauddin Zakariya University"
-          curl -fsS -o /dev/null http://localhost:8082/form.html
-          curl -fsS -o /dev/null http://localhost:8082/se.html
+
+          curl -fsS http://localhost:8083/healthz
+          curl -fsS http://localhost:8083/ | grep -q "Bahauddin Zakariya University"
+          curl -fsS -o /dev/null http://localhost:8083/form.html
+          curl -fsS -o /dev/null http://localhost:8083/se.html
 
       - name: Show logs on failure
         if: failure()
         run: docker logs practice-ci
+
+      - name: Clean up test container
+        if: always()
+        run: docker rm -f practice-ci || true
+
