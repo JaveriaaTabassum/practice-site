@@ -1,0 +1,8 @@
+services:
+  practice:
+    build: .
+    image: practice-site:local
+    container_name: practice-site
+    ports:
+      - "8082:8082"
+    restart: unless-stopped
