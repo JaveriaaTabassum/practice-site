@@ -1,4 +1,6 @@
-```yaml
+
+
+
 name: CD
 
 on:
@@ -6,6 +8,7 @@ on:
     workflows: ["CI"]
     branches: [main]
     types: [completed]
+
   workflow_dispatch:
 
 env:
@@ -28,6 +31,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
       - name: Compute lowercase image name
         id: meta
@@ -50,7 +55,7 @@ jobs:
           push: true
           tags: |
             ${{ steps.meta.outputs.image }}:latest
-            ${{ steps.meta.outputs.image }}:${{ github.sha }}
+            ${{ steps.meta.outputs.image }}:${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
 
   deploy:
     needs: publish
@@ -67,9 +72,11 @@ jobs:
       - name: Pull latest image
         run: docker pull ${{ needs.publish.outputs.image }}:latest
 
-      - name: Replace running container
+      - name: Remove old container
+        run: docker rm -f ${{ env.CONTAINER_NAME }} || true
+
+      - name: Deploy container
         run: |
-          docker rm -f ${{ env.CONTAINER_NAME }} || true
           docker run -d \
             --name ${{ env.CONTAINER_NAME }} \
             --restart unless-stopped \
@@ -79,12 +86,16 @@ jobs:
       - name: Verify deployment
         run: |
           for i in $(seq 1 15); do
-            if curl -fsS http://localhost:${{ env.APP_PORT }}/healthz; then exit 0; fi
+            if curl -fsS http://localhost:${{ env.APP_PORT }}/healthz; then
+              exit 0
+            fi
             sleep 1
           done
+
           docker logs ${{ env.CONTAINER_NAME }}
           exit 1
 
       - name: Clean up old images
         run: docker image prune -f
+
 
